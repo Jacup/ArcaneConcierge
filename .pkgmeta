@@ -8,3 +8,5 @@ ignore:
   - .pkgmeta
   - Tools
   - Media/Logo.png
+  - README.md
+  - .github

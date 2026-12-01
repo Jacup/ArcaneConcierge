@@ -3,7 +3,8 @@
 ## Notes: Helper for mages selling portals. Listens to chat, tracks requests, one-click actions, full log.
 ## Author: Iacobus
 ## X-License: All Rights Reserved
-## Version: 1.0.0
+## X-Curse-Project-ID: 1845403
+## Version: @project-version@
 ## SavedVariables: ArcaneConciergeDB
 ## IconTexture: Interface\AddOns\ArcaneConcierge\Media\Icon
 ## AddonCompartmentFunc: ArcaneConcierge_OnCompartmentClick
