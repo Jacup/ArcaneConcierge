@@ -1,0 +1,10 @@
+# release package (CurseForge / Wago packager): the addon only, without the developer files
+package-as: ArcaneConcierge
+
+ignore:
+  - Tests
+  - AGENTS.md
+  - CLAUDE.md
+  - .pkgmeta
+  - Tools
+  - Media/Logo.png
