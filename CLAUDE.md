@@ -40,6 +40,9 @@ Full product spec (flows, UX, risks, roadmap): https://claude.ai/artifact/DJk1VY
 - `C_FriendList.SendWho` needs a hardware event: from a typed slash command it works, from a `C_Timer` callback it is blocked (`ADDON_ACTION_BLOCKED addon=ArcaneConcierge function=UNKNOWN()`, while `pcall` still returns true). A small /who result is printed to chat ("|Hplayer:X|h[X]|h: Level 37 Undead Rogue <Guild> - Grom'gol Base Camp") and does not fire `WHO_LIST_UPDATE`. With `C_FriendList.SetWhoToUi(true)` it fires `WHO_LIST_UPDATE` after about 0.3 s, shows no window and no chat line, and `C_FriendList.GetWhoInfo(i)` returns a table with `fullName`, `area`, `level`, `classStr`, `raceStr`, `fullGuildName`. A name with a surname works as a plain filter ("Name Surname").
 - In Undercity many portal requests are posted in "General - Undercity", not only Trade. Channel names look like "1. General - Undercity", "2. Trade - French 16", "4. Trade (Services) - French 16".
 
+- The addon's own icons work: `Media/Icon.tga` (TOC IconTexture, window headers) and `Media/IconRound.tga` (minimap button), 64 x 64 32-bit TGA written by Pillow (`Tools/make_logo.py`). New files need a full client restart, not only /reload.
+- Minimap button geometry: the classic LibDBIcon numbers (53 x 53 border, icon at 7, -6) put the icon off the hole in Forever; the modern-client numbers work (31 x 31 button, 50 x 50 `MiniMap-TrackingBorder` at TOPLEFT, 24 x 24 background and 18 x 18 icon centered).
+
 ## NOT verified in the real game yet
 
 - The flat look (2026-12-01): windows, buttons and edit boxes use `BackdropTemplate` (not in the ACProbe list; the Liminal Passage addon uses it on Forever), the secure Cast buttons are `SecureActionButtonTemplate,BackdropTemplate`. Palette and helpers in `UI/Widgets.lua` (`UI.C`, `UI.Backdrop`, `UI.StyleButton` with kinds primary / quiet, `UI.SetActive`, `UI.Panel`, `UI.Card`, `UI.Badge`, `UI.Toggle`, `UI.Tooltip`). Window header: 32 px bar, close is a "×" (U+00D7) quiet button. Client window (2026-12-01 UX pass): header Listening switch + Auto-invite toggle, two cards; the In progress card resizes to its rows and the queue card fills the rest (`Client.Layout`, out of combat only because the card holds the secure Cast buttons); status chips (IN GROUP, MY CITY, AUTO 12s); wait time turns orange / red before expiry.
@@ -48,7 +51,6 @@ Full product spec (flows, UX, risks, roadmap): https://claude.ai/artifact/DJk1VY
 - Portal duration (`db.portalSeconds`, 60 s, editable in General): 1 minute per Wowhead, not timed in game; the countdown starts at `UNIT_SPELLCAST_SUCCEEDED`.
 - Guild / friend detection (2026-12-01): `IsGuildMember(guid)`, `C_FriendList.IsFriend(guid)`, `C_BattleNet.GetGameAccountInfoByGUID`, the guid as the 12th chat event argument, roster names from `GetGuildRosterInfo` (format with surnames unknown).
 - Alliance portals (Stormwind, Ironforge 40, Darnassus 50) come from Wowhead only. Forever has no Silvermoon, Exodar, Theramore, Stonard, Shattrath, Dalaran portals (removed 2026-12-01). An unlearned portal is never offered.
-- The addon's own icons (2026-12-01): `Media/Icon.tga` (TOC IconTexture, window headers) and `Media/IconRound.tga` (minimap button), 64 x 64 32-bit TGA written by Pillow (`Tools/make_logo.py`).
 - Behaviour of the client window in combat (it holds a protected button, so Show/Hide may be blocked).
 
 ## Layout
