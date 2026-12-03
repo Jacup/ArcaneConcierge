@@ -388,6 +388,15 @@ do
   C_Map.GetBestMapForUnit = realMap
   AC.Session.RefreshZones()
   check("zone tick: the map zone wins when known", req.zone == "Undercity", tostring(req.zone))
+  -- during the loading screen the roster says "Offline": not a zone
+  GetRaidRosterInfo = function(i)
+    if i == 1 then return "Testmage", 2, 1, 42, "Mage", "MAGE", "Undercity", true end
+    return "Lumi Ödmark", 0, 1, 30, "Rogue", "ROGUE", "Offline", false
+  end
+  C_Map.GetBestMapForUnit = function() return nil end
+  AC.Session.RefreshZones()
+  check("zone tick: an offline roster entry is not a zone", req.zone == "Undercity", tostring(req.zone))
+  C_Map.GetBestMapForUnit = realMap
   GetNumGroupMembers, GetRaidRosterInfo = nil, nil
 end
 check("class of a party member recorded", req.classFile == "ROGUE" and req.class == "Rogue", tostring(req.classFile))

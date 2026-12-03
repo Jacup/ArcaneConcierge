@@ -36,14 +36,18 @@ end
 
 -- zone of a group member from the roster: the server sends it (the raid frames and the unit tooltip use it), so it may
 -- work on another continent where the map position is unknown. GetRaidRosterInfo covers a party in the modern client.
--- Not verified in Forever yet (2026-12-03).
+-- Verified 2026-12-03: it follows a client through my portal to another continent (Orgrimmar -> Undercity). During
+-- the loading screen the member is offline and the zone reads "Offline", which is not a zone.
 local function rosterZone(sender)
   if type(GetRaidRosterInfo) ~= "function" or type(GetNumGroupMembers) ~= "function" then return nil end
   local okN, n = pcall(GetNumGroupMembers)
   if not okN or type(n) ~= "number" or U.isSecret(n) then return nil end
   for i = 1, math.min(n, 40) do
-    local ok, name, _, _, _, _, _, zone = pcall(GetRaidRosterInfo, i)
-    if ok and U.str(name) and AC.SameName(sender, name) then return U.str(zone) end
+    local ok, name, _, _, _, _, _, zone, online = pcall(GetRaidRosterInfo, i)
+    if ok and U.str(name) and AC.SameName(sender, name) then
+      if online == false then return nil end
+      return U.str(zone)
+    end
   end
   return nil
 end
@@ -187,7 +191,9 @@ function S.ProbeZones(say)
   local okN, n = pcall(GetNumGroupMembers or function() return 0 end)
   say(string.format("probe: in group %s, members %s", tostring(IsInGroup and IsInGroup()), U.S(okN and n)))
   for _, u in ipairs(partyUnits()) do
-    local name = u.names[1] or "?"
+    -- the longest form is the full name ("Name Surname"); the roster lists full names
+    local name = "?"
+    for _, nm in ipairs(u.names) do if name == "?" or #nm > #name then name = nm end end
     local _, p = unitZone(u.unit, name)
     local line = string.format("%s <%s>: %s", u.unit, name, probeText(p))
     say(line)
