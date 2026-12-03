@@ -27,7 +27,7 @@ Copy the `ArcaneConcierge` folder to `World of Warcraft\_forever_\Interface\AddO
   - **Queue**: everyone else, oldest first, with where they stand, where they want to go and how long they have waited
     (orange or red near expiry).
     - **Whisper** sends your offer, **Inv** invites, **skip** ignores the player for a while, **cancel** removes them.
-    - Guild members have a green border, friends a blue one.
+    - Names are in their class color, like in the chat. Guild members have a green border, friends a blue one.
     - Mages get a **MAGE** chip. By default they are never auto-invited (General tab, "Mage requests": Normal,
       No auto or Hide), because their odd messages about portals sometimes look like a request.
 - **Settings** (`/ac`):

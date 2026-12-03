@@ -56,6 +56,12 @@ local function onInParty(req, found, match, lateJoin, reason)
     local ok, g = pcall(UnitGUID, found.unit)
     if ok and U.str(g) then req.guid = g end
   end
+  if not req.classFile and UnitClass then
+    local ok, localized, file = pcall(UnitClass, found.unit)
+    if ok and U.str(file) then
+      R.Update(req, { classFile = file, class = U.str(localized) }, "client class from " .. found.unit)
+    end
+  end
   local zone, mapID = unitZone(found.unit)
   if zone and req.zone ~= zone then R.Update(req, { zone = zone }, "client zone from " .. found.unit) end
   if not req.inGroup then

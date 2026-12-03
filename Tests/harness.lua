@@ -118,7 +118,8 @@ end
 UnitName = function(u) if u == "player" then return S.me[1] end return "Mira Testwood" end
 GetUnitName = function(u, full) return (UnitFullName(u)) end
 UnitFactionGroup = function() return "Horde" end
-UnitClass = function() return "Mage" end
+UnitClass = function(u) if u == "player" then return "Mage", "MAGE" end return "Rogue", "ROGUE" end
+RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 }, ROGUE = { r = 1, g = 0.96, b = 0.41 } }
 UnitLevel = function() return 42 end
 GetBuildInfo = function() return "1.60.1", "71139", "Nov 24 2026", 16001 end
 UnitExists = function(u)
@@ -363,12 +364,15 @@ S.partyUnit = true
 fire("GROUP_ROSTER_UPDATE")
 check("joined detected", req.status == "joined", req.status)
 check("zone recorded", req.zone == "Undercity", tostring(req.zone))
+check("class of a party member recorded", req.classFile == "ROGUE" and req.class == "Rogue", tostring(req.classFile))
 
 check("joined client is in progress, not in the queue", AC.Session.InProgress()[1] == req and req.inGroup == true
   and #AC.Session.Queue() == 0)
 AC.UIClient.Show()
 local btn = _G.ArcaneConciergeCastButton1
 check("cast button exists", btn ~= nil)
+check("in progress: nick in its class color", AC.UIClient.progress[1].name._text == "|cfffff569" .. req.sender .. "|r",
+  AC.UIClient.progress[1].name._text)
 check("cast button armed", btn and btn._attrs.type == "spell" and btn._attrs.spell == 11417,
   btn and (tostring(btn._attrs.type) .. "/" .. tostring(btn._attrs.spell)))
 check("cast button names the destination and count", btn._text == "Cast Portal: Orgrimmar (1)", btn._text)
@@ -782,7 +786,9 @@ now = now + 1
 AC.UIClient.Refresh()
 local b1 = _G.ArcaneConciergeCastButton1
 check("one cast button for two clients", b1._text == "Cast Portal: Orgrimmar (2)" and b1._attrs.spell == 11417, b1._text)
-check("progress rows", AC.UIClient.progress[1].name._text == "Second Client" and AC.UIClient.progress[2].name._text == "Third Client")
+local function plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+check("progress rows", plain(AC.UIClient.progress[1].name._text) == "Second Client"
+  and plain(AC.UIClient.progress[2].name._text) == "Third Client", AC.UIClient.progress[1].name._text)
 check("progress card grows, queue shows fewer rows", AC.UIClient.progressHeads[1]._shown == true
   and AC.UIClient.queueVisible < 10 and AC.UIClient.queueVisible >= 5, tostring(AC.UIClient.queueVisible))
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 11417)
@@ -1431,6 +1437,8 @@ local mageRow
 for _, row in ipairs(AC.UIClient.queue) do if row.reqId == mreq.id then mageRow = row end end
 check("mages: MAGE chip in the queue", mageRow and mageRow.badge.label._text == "MAGE" and mageRow.badge._shown == true,
   mageRow and mageRow.badge.label._text)
+check("mages: nick in the mage class color", mageRow and mageRow.name._text == "|cff40c7eb" .. mreq.sender .. "|r",
+  mageRow and mageRow.name._text)
 check("mages: manual Inv still invites", AC.Session.Invite(mreq) == true and mreq.status == "invited")
 mageCase("Mage Hidden", "Player-1-MAGE", "ignore", false, false, "mages ignore: no request")
 mageCase("Mage Normal", "Player-1-MAGE", "normal", true, true, "mages normal: auto-invited like anyone")
