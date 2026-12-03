@@ -53,6 +53,20 @@ function S.OnPortalCast(spellID)
   end
 end
 
+-- a client who joins (or gets the destination) while my portal there is still open uses that portal: count it as
+-- their cast (no rune cost, the clients at the cast paid it). Only for a client standing in my city, who can reach it.
+function S.AttachOpenPortal(req)
+  if req.castAt or not req.destKey or not req.inGroup or not R.IsActive(req) then return end
+  local p = S.portals[req.destKey]
+  if not p or not S.PortalLeft(req.destKey) then return end
+  if not AC.IsHere(req.zone) then return end
+  R.Update(req, { castAt = p.at, runeCost = 0, lateForPortal = true },
+    string.format("joined while my portal to %s is open (%d s left): served by it", tostring(p.name),
+      S.PortalLeft(req.destKey)))
+  if (req.earned or 0) > 0 then R.Update(req, { profit = req.earned }) end
+  S.Evaluate(req)
+end
+
 local function spellEvent(event, unit, a, b, c)
   if not AC.db then return end
   local spellID = (event == "UNIT_SPELLCAST_SENT") and c or b

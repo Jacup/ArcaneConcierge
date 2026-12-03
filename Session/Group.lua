@@ -21,15 +21,63 @@ local function unitNames(unit)
   return names
 end
 
-local function unitZone(unit)
+-- zone of a party unit from its map position (verified 2026-12-03, also on another continent after my portal)
+local function mapZone(unit)
   if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
     local ok, id = pcall(C_Map.GetBestMapForUnit, unit)
-    if ok and id then
-      local info = C_Map.GetMapInfo(id)
-      if info and U.str(info.name) then return info.name, id end
+    if ok and type(id) == "number" and not U.isSecret(id) then
+      local ok2, info = pcall(C_Map.GetMapInfo, id)
+      if ok2 and type(info) == "table" and U.str(info.name) then return info.name, id end
+      return nil, id
     end
   end
   return nil
+end
+
+-- zone of a group member from the roster, sent by the server (GetRaidRosterInfo covers a party in the modern client).
+-- Verified 2026-12-03: it follows a client through my portal to another continent (Orgrimmar -> Undercity). A fallback
+-- for when the map has no position. During the loading screen the member is offline and the zone reads "Offline".
+local function rosterZone(sender)
+  if type(GetRaidRosterInfo) ~= "function" or type(GetNumGroupMembers) ~= "function" then return nil end
+  local okN, n = pcall(GetNumGroupMembers)
+  if not okN or type(n) ~= "number" or U.isSecret(n) then return nil end
+  for i = 1, math.min(n, 40) do
+    local ok, name, _, _, _, _, _, zone, online = pcall(GetRaidRosterInfo, i)
+    if ok and U.str(name) and AC.SameName(sender, name) then
+      if online == false then return nil end
+      return U.str(zone)
+    end
+  end
+  return nil
+end
+
+-- the zone shown for a party member: the map first, the roster when the map has none (both follow the client to
+-- the destination 8-28 s after the cast, as fast as they walk into the portal)
+local function unitZone(unit, sender)
+  local mapName, mapID = mapZone(unit)
+  return mapName or rosterZone(sender), mapID
+end
+
+-- a client who walked through my portal: the zone became the destination after the cast (also a client who joined
+-- while the portal was open: S.AttachOpenPortal gives them the cast)
+local function checkArrival(req, zone)
+  if req.arrivedAt or not req.castAt or not req.destKey then return end
+  local d = AC.DestByZone(zone)
+  if d and d.key == req.destKey then
+    R.Update(req, { arrivedAt = time() }, string.format("arrived in %s %d s after the portal", zone, time() - req.castAt))
+  end
+end
+
+-- update the Zone column of a client in my group from the current sources
+local function refreshZone(req, unit, why)
+  local zone, mapID = unitZone(unit, req.sender)
+  if zone and req.zone ~= zone then
+    R.Update(req, { zone = zone, zoneAt = time() }, string.format("client zone from %s (%s, mapID %s)", unit, why,
+      tostring(mapID)))
+    checkArrival(req, zone)
+  end
+  S.AttachOpenPortal(req)
+  return zone, mapID
 end
 
 local function partyUnits()
@@ -62,8 +110,7 @@ local function onInParty(req, found, match, lateJoin, reason)
       R.Update(req, { classFile = file, class = U.str(localized) }, "client class from " .. found.unit)
     end
   end
-  local zone, mapID = unitZone(found.unit)
-  if zone and req.zone ~= zone then R.Update(req, { zone = zone }, "client zone from " .. found.unit) end
+  local zone, mapID = refreshZone(req, found.unit, "group change")
   if not req.inGroup then
     R.Update(req, { inGroup = true }, "in my group as " .. found.unit .. " (" .. tostring(match) .. ")")
     S.AutoMessage(req, "join")
@@ -75,6 +122,7 @@ local function onInParty(req, found, match, lateJoin, reason)
     R.Update(req, { joinedAt = time() })
     R.SetStatus(req, "joined", "in my group as " .. found.unit .. (lateJoin and " (joined after the invite timeout)" or ""))
   end
+  S.AttachOpenPortal(req) -- joined while my portal is open (the tick in refreshZone covers a destination set later)
 end
 
 -- a client left my party: completed after the portal or the tip, otherwise cancelled
@@ -114,7 +162,20 @@ end)
 
 AC.OnLogin(function()
   C_Timer.After(3, function() S.RefreshGroup("login") end)
+  if C_Timer.NewTicker then C_Timer.NewTicker(1, function() S.RefreshZones() end) end
 end)
+
+-- every second: the Zone column of my clients follows them (no roster event fires when a party member changes zone)
+function S.RefreshZones()
+  if not AC.db or (IsInGroup and not IsInGroup()) then return end
+  local clients = S.InProgress()
+  if #clients == 0 then return end
+  local units = partyUnits()
+  for _, req in ipairs(clients) do
+    local found = findUnit(units, req.sender)
+    if found then refreshZone(req, found.unit, "tick") end
+  end
+end
 
 ------------------------------------------------------------------------
 -- invite results

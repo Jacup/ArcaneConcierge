@@ -364,6 +364,32 @@ S.partyUnit = true
 fire("GROUP_ROSTER_UPDATE")
 check("joined detected", req.status == "joined", req.status)
 check("zone recorded", req.zone == "Undercity", tostring(req.zone))
+-- the Zone column follows the client every second; the roster zone helps where the map position is unknown
+do
+  local realMap, logBefore = C_Map.GetBestMapForUnit, #AC.db.log
+  GetNumGroupMembers = function() return 2 end
+  GetRaidRosterInfo = function(i)
+    if i == 1 then return "Testmage", 2, 1, 42, "Mage", "MAGE", "Undercity", true end
+    return "Lumi Ödmark", 0, 1, 30, "Rogue", "ROGUE", "Orgrimmar", true
+  end
+  C_Map.GetBestMapForUnit = function() return nil end
+  AC.Session.RefreshZones()
+  check("zone tick: roster zone when the map has none", req.zone == "Orgrimmar", tostring(req.zone))
+  check("zone tick: no arrival before the portal", req.arrivedAt == nil)
+  C_Map.GetBestMapForUnit = realMap
+  AC.Session.RefreshZones()
+  check("zone tick: the map zone wins when known", req.zone == "Undercity", tostring(req.zone))
+  -- during the loading screen the roster says "Offline": not a zone
+  GetRaidRosterInfo = function(i)
+    if i == 1 then return "Testmage", 2, 1, 42, "Mage", "MAGE", "Undercity", true end
+    return "Lumi Ödmark", 0, 1, 30, "Rogue", "ROGUE", "Offline", false
+  end
+  C_Map.GetBestMapForUnit = function() return nil end
+  AC.Session.RefreshZones()
+  check("zone tick: an offline roster entry is not a zone", req.zone == "Undercity", tostring(req.zone))
+  C_Map.GetBestMapForUnit = realMap
+  GetNumGroupMembers, GetRaidRosterInfo = nil, nil
+end
 check("class of a party member recorded", req.classFile == "ROGUE" and req.class == "Rogue", tostring(req.classFile))
 
 check("joined client is in progress, not in the queue", AC.Session.InProgress()[1] == req and req.inGroup == true
@@ -387,6 +413,24 @@ fire("PLAYER_REGEN_ENABLED")
 fire("UNIT_SPELLCAST_SENT", "player", "Lumi Ödmark", "guid", 11417)
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 11417)
 check("cast recorded", req.castAt ~= nil and req.status == "cast", tostring(req.status))
+
+-- the client walks through the portal: the Zone column follows, the row says "arrived" and suggests Kick
+AC.Session.RefreshZones()
+check("arrival: not yet while still in my city", req.arrivedAt == nil)
+do
+  local n = #calls.uninvite
+  S.partyZone = "Orgrimmar"
+  AC.Session.RefreshZones()
+  AC.UIClient.Refresh()
+  local row = AC.UIClient.progress[1]
+  check("arrival: zone is the destination, arrivedAt set", req.zone == "Orgrimmar" and req.arrivedAt ~= nil)
+  check("arrival: Transaction column says arrived", row.state._text:find("arrived", 1, true) ~= nil, row.state._text)
+  check("arrival: highlighted Kick replaces the quiet one", row.kickNow._shown == true and row.kick._shown == false)
+  check("arrival: nothing removed without a click", #calls.uninvite == n)
+  S.partyZone = "Undercity"
+  AC.Session.RefreshZones()
+  check("arrival: kept when the client walks on", req.arrivedAt ~= nil and req.zone == "Undercity")
+end
 
 -- trade: they give 3g
 S.money = 100000
@@ -779,6 +823,7 @@ fire("CHAT_MSG_CHANNEL", "wtb port to org", "Third Client", "", "2. Trade - Fren
 local c3 = AC.Requests.FindActiveByName("Third Client")
 
 -- Second and Third join my group: both move to In progress, one cast button for Orgrimmar (2)
+AC.Session.portals.orgrimmar = nil -- the portal of the first flow is closed by now
 S.party = { { "Second", "Client" }, { "Third", "Client" } }
 fire("GROUP_ROSTER_UPDATE")
 check("joined clients in progress", #AC.Session.InProgress() == 2 and c2.status == "joined" and c3.status == "joined")
@@ -797,6 +842,22 @@ check("one portal serves both", c2.castAt ~= nil and c3.castAt ~= nil and c2.sta
 check("rune cost split between them", c2.runeCost == 1000 and c3.runeCost == 1000, tostring(c2.runeCost))
 check("portal countdown starts", AC.db.portalSeconds == 60 and AC.Session.PortalLeft("orgrimmar") ~= nil
   and #AC.Session.OpenPortals() == 1)
+-- a client who joins while the portal is open uses it: served by that cast, no rune cost, arrival detected
+fire("CHAT_MSG_CHANNEL", "wtb port to org", "Late Client", "", "2. Trade - French 16", "", "", 0, 0, "Trade")
+local c4 = AC.Requests.FindActiveByName("Late Client")
+S.party = { { "Second", "Client" }, { "Third", "Client" }, { "Late", "Client" } }
+fire("GROUP_ROSTER_UPDATE")
+check("late joiner: served by the open portal", c4.castAt == AC.Session.portals.orgrimmar.at and c4.status == "cast"
+  and c4.runeCost == 0 and c4.lateForPortal == true, tostring(c4.status))
+check("late joiner: the others keep their rune share", c2.runeCost == 1000 and c3.runeCost == 1000)
+S.partyZone = "Orgrimmar"
+AC.Session.RefreshZones()
+check("late joiner: arrival detected", c4.arrivedAt ~= nil and c4.zone == "Orgrimmar")
+S.partyZone = "Undercity"
+c2.arrivedAt, c3.arrivedAt = nil, nil
+S.party = { { "Second", "Client" }, { "Third", "Client" } }
+fire("GROUP_ROSTER_UPDATE")
+check("late joiner who leaves after the portal -> completed", c4.status == "completed", c4.status)
 AC.UIClient.Refresh()
 check("progress row shows the portal countdown", AC.UIClient.progress[1].state._text:find("portal open", 1, true) ~= nil,
   AC.UIClient.progress[1].state._text)
