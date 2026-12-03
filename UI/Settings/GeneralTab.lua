@@ -25,7 +25,7 @@ local function buildGeneral(page)
   seg:SetPoint("TOPRIGHT", -12, -82)
   page.sameCity = seg
   UI.Label(listen, "Mage requests", 12, -130, "GameFontHighlight")
-  rowDesc(listen, 12, -130, "Class read from chat")
+  rowDesc(listen, 12, -130, "Portal requests posted by mages")
   local mages = UI.Segmented(listen, { { "normal", "Normal" }, { "noauto", "No auto" }, { "ignore", "Hide" } }, 170,
     function() return db().chat.mages or "noauto" end,
     function(v)
@@ -33,9 +33,13 @@ local function buildGeneral(page)
       AC.Log("UI", "mage requests = %s", v)
     end)
   mages:SetPoint("TOPRIGHT", -12, -128)
-  local tips = { "Treated like any other client.", "Listed with a MAGE chip, never auto-invited (Inv still works).",
-    "No request at all (logged)." }
-  for i, btn in ipairs(mages.buttons) do UI.Tooltip(btn, "Mage requests", { tips[i] }) end
+  local tips = {
+    { "Normal", "Mages are handled like any other client and can be auto-invited." },
+    { "No auto", "Mages appear in the queue with a MAGE chip, but auto-invite never invites them.",
+      "You can still invite one with Inv." },
+    { "Hide", "Requests from mages do not appear in the queue at all." },
+  }
+  for i, btn in ipairs(mages.buttons) do UI.Tooltip(btn, tips[i][1], { unpack(tips[i], 2) }) end
   page.mages = mages
 
   -- Auto-invite (the main automation, so it lives here)
