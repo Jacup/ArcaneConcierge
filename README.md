@@ -26,6 +26,8 @@ Copy the `ArcaneConcierge` folder to `World of Warcraft\_forever_\Interface\AddO
     - The destination button changes the city. A client with an unknown destination gets an **Ask** button instead.
     - **Cast Portal** buttons: one per destination, because one portal serves everyone going there.
     - A countdown shows how long each open portal lasts.
+    - The Zone column follows each client. When a client reaches the destination, the row says **arrived** and the
+      Kick button lights up: one click frees the slot for the next client.
     - **Done** / **Next** takes a finished client off the list.
   - **Queue**: everyone else, oldest first, with where they stand, where they want to go and how long they have waited
     (orange or red near expiry).

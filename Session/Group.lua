@@ -21,7 +21,7 @@ local function unitNames(unit)
   return names
 end
 
--- zone of a party unit from its map position (verified in the same city; may be nil on another continent)
+-- zone of a party unit from its map position (verified 2026-12-03, also on another continent after my portal)
 local function mapZone(unit)
   if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
     local ok, id = pcall(C_Map.GetBestMapForUnit, unit)
@@ -34,10 +34,9 @@ local function mapZone(unit)
   return nil
 end
 
--- zone of a group member from the roster: the server sends it (the raid frames and the unit tooltip use it), so it may
--- work on another continent where the map position is unknown. GetRaidRosterInfo covers a party in the modern client.
--- Verified 2026-12-03: it follows a client through my portal to another continent (Orgrimmar -> Undercity). During
--- the loading screen the member is offline and the zone reads "Offline", which is not a zone.
+-- zone of a group member from the roster, sent by the server (GetRaidRosterInfo covers a party in the modern client).
+-- Verified 2026-12-03: it follows a client through my portal to another continent (Orgrimmar -> Undercity). A fallback
+-- for when the map has no position. During the loading screen the member is offline and the zone reads "Offline".
 local function rosterZone(sender)
   if type(GetRaidRosterInfo) ~= "function" or type(GetNumGroupMembers) ~= "function" then return nil end
   local okN, n = pcall(GetNumGroupMembers)
@@ -52,8 +51,8 @@ local function rosterZone(sender)
   return nil
 end
 
--- the zone shown for a party member: the map first (verified in the same city), the roster when the map has none
--- (between continents both work, verified 2026-12-03; the map name comes about 8 s after the portal cast)
+-- the zone shown for a party member: the map first, the roster when the map has none (both follow the client to
+-- the destination 8-28 s after the cast, as fast as they walk into the portal)
 local function unitZone(unit, sender)
   local mapName, mapID = mapZone(unit)
   return mapName or rosterZone(sender), mapID
