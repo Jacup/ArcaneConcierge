@@ -101,6 +101,8 @@ function AC.SetEnabled(v, where)
   AC.db.enabled = v and true or false
   AC.Log("ACT", "listening %s (%s)", AC.db.enabled and "ON" or "OFF", where or "?")
   AC.Print("listening " .. (AC.db.enabled and "|cff66ff66ON|r" or "|cffff5555OFF|r"))
+  -- listening on / off opens / closes a work session (summary in chat at the end, WorkSession.lua)
+  if AC.db.enabled then AC.WorkSession.Start(where) else AC.WorkSession.End(where) end
   AC.RefreshUI()
 end
 

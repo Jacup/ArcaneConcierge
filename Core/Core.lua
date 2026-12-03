@@ -139,6 +139,15 @@ function U.parseMoney(str)
   return nil
 end
 
+-- "1h 05m", "12m", "40s"
+function U.formatDuration(sec)
+  sec = math.max(0, floor(sec or 0))
+  local h, m = floor(sec / 3600), floor((sec % 3600) / 60)
+  if h > 0 then return string.format("%dh %02dm", h, m) end
+  if m > 0 then return m .. "m" end
+  return sec .. "s"
+end
+
 function U.ago(t)
   if not t then return "never" end
   local d = time() - t

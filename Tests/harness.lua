@@ -589,15 +589,16 @@ end
 -- summary numbers
 check("earned tile shows the tips", reqPage.tiles.earned.value._text:find("3g", 1, true) ~= nil, reqPage.tiles.earned.value._text)
 check("counts line", reqPage.counts._text:find("shown", 1, true) ~= nil)
-reqPage.fStatus.buttons[4]._scripts.OnClick(reqPage.fStatus.buttons[4])
+reqPage.fStatus.buttons[3]._scripts.OnClick(reqPage.fStatus.buttons[3])
 local failedRows = #reqPage.table.scrollBox._provider.data
 reqPage.fStatus.buttons[1]._scripts.OnClick(reqPage.fStatus.buttons[1])
 check("status filter Failed shows fewer rows", failedRows < #reqPage.table.scrollBox._provider.data)
 do
+  reqPage.fPeriod.buttons[5]._scripts.OnClick(reqPage.fPeriod.buttons[5])
   local allRows = #reqPage.table.scrollBox._provider.data
   local old = AC.db.requests[1].created
   AC.db.requests[1].created = time() - 7200
-  reqPage.fPeriod.buttons[1]._scripts.OnClick(reqPage.fPeriod.buttons[1])
+  reqPage.fPeriod.buttons[2]._scripts.OnClick(reqPage.fPeriod.buttons[2])
   check("period filter 1 h hides a 2 h old request", #reqPage.table.scrollBox._provider.data == allRows - 1)
   AC.db.requests[1].created = old
   reqPage.fPeriod.buttons[5]._scripts.OnClick(reqPage.fPeriod.buttons[5])
@@ -1538,6 +1539,75 @@ flushTimers()
 -- a new window starts hidden, so the first toggle opens it (bug: needed two clicks after /reload)
 local tw = AC.UI.NewWindow("ArcaneConciergeTestWindow", "Test", 100, 100, false)
 check("new window starts hidden", tw:IsShown() == false)
+
+------------------------------------------------------------------------
+-- work sessions: listening on / off, summary in chat, the Session filter
+------------------------------------------------------------------------
+do
+  local WS = AC.WorkSession
+  local realTime = time
+  local T = realTime() + 10 -- later than every request made so far
+  time = function() return T end
+  AC.SetEnabled(false, "test")
+  AC.SetEnabled(true, "test")
+  check("session: listening on opens a work session", WS.Current() ~= nil and WS.Current().startedAt == T)
+  AC.SetEnabled(true, "test again")
+  check("session: listening on twice keeps the session", WS.Current().startedAt == T)
+
+  -- a session with a paid client
+  local paid = AC.Requests.New({ sender = "Session Client", source = "say", text = "wtb port to org",
+    destKey = "orgrimmar", destName = "Orgrimmar" })
+  paid.castAt = T
+  AC.Requests.Update(paid, { earned = 5000, profit = 3000 }, "test tip")
+  AC.Requests.SetStatus(paid, "completed", "test")
+  T = T + 3720
+  local chatBefore = #chat
+  AC.SetEnabled(false, "test")
+  local summary = chat[#chat] or ""
+  check("session: listening off closes the session", WS.Current() == nil and AC.db.lastSession
+    and AC.db.lastSession.endedAt == T)
+  check("session: summary in chat", #chat > chatBefore and summary:find("listening 1h 02m", 1, true) ~= nil
+    and summary:find("1 client served", 1, true) ~= nil and summary:find("earned 50s", 1, true) ~= nil
+    and summary:find("30s", 1, true) ~= nil, summary)
+
+  -- the Session filter shows the last session while listening is off
+  AC.UIConfig.Select("Requests")
+  local rp = AC.UIConfig.frame.pages.Requests
+  rp.fPeriod.buttons[1]._scripts.OnClick(rp.fPeriod.buttons[1])
+  local rows = rp.table.scrollBox._provider.data
+  check("session filter: the last session's request", #rows == 1 and rows[1].data == paid, #rows)
+  check("session filter: tiles follow it", rp.tiles.earned.value._text == "50s", rp.tiles.earned.value._text)
+
+  -- a session without earnings: no summary
+  T = T + 600
+  AC.SetEnabled(true, "test")
+  check("session filter: a new session starts empty", (function()
+    AC.UIConfig.RefreshRequests(); return #rp.table.scrollBox._provider.data == 0 end)())
+  T = T + 600
+  chatBefore = #chat
+  AC.SetEnabled(false, "test")
+  local printed = false
+  for i = chatBefore + 1, #chat do if chat[i]:find("session summary", 1, true) then printed = true end end
+  check("session: no summary without earnings", not printed)
+
+  -- a /reload keeps the session, a long absence closes it where the addon was last seen
+  AC.db.enabled = true
+  AC.db.session = { startedAt = T - 600, lastSeen = T - 60 }
+  WS.Resume()
+  check("session: a reload keeps the open session", WS.Current().startedAt == T - 600)
+  AC.db.session = { startedAt = T - 7200, lastSeen = T - 3600 }
+  WS.Resume()
+  check("session: a long absence closes it at the last heartbeat", AC.db.lastSession.endedAt == T - 3600
+    and WS.Current() and WS.Current().startedAt == T)
+  AC.db.enabled = false
+  WS.Resume()
+  check("session: listening off at load closes the open session", WS.Current() == nil)
+  check("formatDuration", AC.U.formatDuration(40) == "40s" and AC.U.formatDuration(720) == "12m"
+    and AC.U.formatDuration(3900) == "1h 05m")
+  rp.fPeriod.buttons[5]._scripts.OnClick(rp.fPeriod.buttons[5])
+  time = realTime
+  AC.db.enabled = true
+end
 
 -- persistence of the log
 check("log has lines", AC.LogMod.count() > 50, AC.LogMod.count())
