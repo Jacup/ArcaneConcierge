@@ -52,42 +52,31 @@ local function rosterZone(sender)
   return nil
 end
 
-local function unitVisible(unit)
-  if type(UnitIsVisible) ~= "function" then return nil end
-  local ok, v = pcall(UnitIsVisible, unit)
-  if ok and not U.isSecret(v) then return v and true or false end
-  return nil
-end
-
--- every source at once: the zone shown (map first, it is verified; the roster when the map has none) and the raw values
+-- the zone shown for a party member: the map first (verified in the same city), the roster when the map has none
+-- (between continents both work, verified 2026-12-03; the map name comes about 8 s after the portal cast)
 local function unitZone(unit, sender)
   local mapName, mapID = mapZone(unit)
-  local roster = rosterZone(sender)
-  return mapName or roster, { map = mapName, mapID = mapID, roster = roster, visible = unitVisible(unit) }
+  return mapName or rosterZone(sender), mapID
 end
 
--- PROBE (temporary, 2026-12-03): which zone source works after a client walks through my portal to another continent.
--- Logs every change of any source for a client in my group. Remove once the auto-remove feature knows its source.
-local probeLast = {}
-local function probeText(p)
-  return string.format("map=%s (mapID %s) roster=%s visible=%s", tostring(p.map), tostring(p.mapID), tostring(p.roster),
-    tostring(p.visible))
-end
-local function probe(req, unit, p)
-  local text = probeText(p)
-  if probeLast[req.id] == text then return end
-  probeLast[req.id] = text
-  AC.Log("EVT", "PROBE zone #%d <%s> %s: %s", req.id, req.sender, unit, text)
+-- a client who walked through my portal: the zone became the destination after the cast
+local function checkArrival(req, zone)
+  if req.arrivedAt or not req.castAt or not req.destKey then return end
+  local d = AC.DestByZone(zone)
+  if d and d.key == req.destKey then
+    R.Update(req, { arrivedAt = time() }, string.format("arrived in %s %d s after the portal", zone, time() - req.castAt))
+  end
 end
 
 -- update the Zone column of a client in my group from the current sources
 local function refreshZone(req, unit, why)
-  local zone, p = unitZone(unit, req.sender)
-  probe(req, unit, p)
+  local zone, mapID = unitZone(unit, req.sender)
   if zone and req.zone ~= zone then
-    R.Update(req, { zone = zone, zoneAt = time() }, "client zone from " .. unit .. " (" .. why .. ")")
+    R.Update(req, { zone = zone, zoneAt = time() }, string.format("client zone from %s (%s, mapID %s)", unit, why,
+      tostring(mapID)))
+    checkArrival(req, zone)
   end
-  return zone, p
+  return zone, mapID
 end
 
 local function partyUnits()
@@ -120,12 +109,12 @@ local function onInParty(req, found, match, lateJoin, reason)
       R.Update(req, { classFile = file, class = U.str(localized) }, "client class from " .. found.unit)
     end
   end
-  local zone, p = refreshZone(req, found.unit, "group change")
+  local zone, mapID = refreshZone(req, found.unit, "group change")
   if not req.inGroup then
     R.Update(req, { inGroup = true }, "in my group as " .. found.unit .. " (" .. tostring(match) .. ")")
     S.AutoMessage(req, "join")
     AC.Log("EVT", "group: %s = request #%d <%s> zone=%s mapID=%s names=%s (%s)", found.unit, req.id, req.sender,
-      tostring(zone), tostring(p.mapID), table.concat(found.names, "|"), tostring(reason))
+      tostring(zone), tostring(mapID), table.concat(found.names, "|"), tostring(reason))
   end
   if req.status == "detected" or req.status == "whispered" or req.status == "invited" or lateJoin then
     req.finished = nil
@@ -183,21 +172,6 @@ function S.RefreshZones()
   for _, req in ipairs(clients) do
     local found = findUnit(units, req.sender)
     if found then refreshZone(req, found.unit, "tick") end
-  end
-end
-
--- PROBE (temporary): /ac probe prints every zone source of each party member
-function S.ProbeZones(say)
-  local okN, n = pcall(GetNumGroupMembers or function() return 0 end)
-  say(string.format("probe: in group %s, members %s", tostring(IsInGroup and IsInGroup()), U.S(okN and n)))
-  for _, u in ipairs(partyUnits()) do
-    -- the longest form is the full name ("Name Surname"); the roster lists full names
-    local name = "?"
-    for _, nm in ipairs(u.names) do if name == "?" or #nm > #name then name = nm end end
-    local _, p = unitZone(u.unit, name)
-    local line = string.format("%s <%s>: %s", u.unit, name, probeText(p))
-    say(line)
-    AC.Log("EVT", "PROBE /ac probe %s", line)
   end
 end
 

@@ -375,16 +375,7 @@ do
   C_Map.GetBestMapForUnit = function() return nil end
   AC.Session.RefreshZones()
   check("zone tick: roster zone when the map has none", req.zone == "Orgrimmar", tostring(req.zone))
-  local probeLines = 0
-  for i = logBefore + 1, #AC.db.log do
-    if AC.db.log[i]:find("PROBE zone #" .. req.id, 1, true) then probeLines = probeLines + 1 end
-  end
-  AC.Session.RefreshZones()
-  local again = 0
-  for i = logBefore + 1, #AC.db.log do
-    if AC.db.log[i]:find("PROBE zone #" .. req.id, 1, true) then again = again + 1 end
-  end
-  check("zone probe: logged once per change", probeLines == 1 and again == 1, probeLines .. "/" .. again)
+  check("zone tick: no arrival before the portal", req.arrivedAt == nil)
   C_Map.GetBestMapForUnit = realMap
   AC.Session.RefreshZones()
   check("zone tick: the map zone wins when known", req.zone == "Undercity", tostring(req.zone))
@@ -422,6 +413,24 @@ fire("PLAYER_REGEN_ENABLED")
 fire("UNIT_SPELLCAST_SENT", "player", "Lumi Ödmark", "guid", 11417)
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 11417)
 check("cast recorded", req.castAt ~= nil and req.status == "cast", tostring(req.status))
+
+-- the client walks through the portal: the Zone column follows, the row says "arrived" and suggests Kick
+AC.Session.RefreshZones()
+check("arrival: not yet while still in my city", req.arrivedAt == nil)
+do
+  local n = #calls.uninvite
+  S.partyZone = "Orgrimmar"
+  AC.Session.RefreshZones()
+  AC.UIClient.Refresh()
+  local row = AC.UIClient.progress[1]
+  check("arrival: zone is the destination, arrivedAt set", req.zone == "Orgrimmar" and req.arrivedAt ~= nil)
+  check("arrival: Transaction column says arrived", row.state._text:find("arrived", 1, true) ~= nil, row.state._text)
+  check("arrival: highlighted Kick replaces the quiet one", row.kickNow._shown == true and row.kick._shown == false)
+  check("arrival: nothing removed without a click", #calls.uninvite == n)
+  S.partyZone = "Undercity"
+  AC.Session.RefreshZones()
+  check("arrival: kept when the client walks on", req.arrivedAt ~= nil and req.zone == "Undercity")
+end
 
 -- trade: they give 3g
 S.money = 100000
@@ -1642,16 +1651,6 @@ do
   rp.fPeriod.buttons[5]._scripts.OnClick(rp.fPeriod.buttons[5])
   time = realTime
   AC.db.enabled = true
-end
-
--- PROBE commands (temporary)
-do
-  local n = #calls.uninvite
-  SlashCmdList.ARCANECONCIERGE("probe")
-  SlashCmdList.ARCANECONCIERGE("probe kick Lumi Ödmark")
-  check("probe kick waits for the timer", #calls.uninvite == n)
-  flushTimers()
-  check("probe kick removes from a timer", #calls.uninvite == n + 1 and calls.uninvite[#calls.uninvite] == "Lumi Ödmark")
 end
 
 -- persistence of the log

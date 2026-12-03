@@ -84,23 +84,6 @@ commands.status = function()
     #AC.Requests.ActiveList(), AC.LogMod.count()))
 end
 
--- PROBE (temporary, 2026-12-03): zone sources of party members and removing from the group from a timer (no click)
-commands.probe = function(arg)
-  local name = arg:match("^kick%s+(.+)$")
-  if name then
-    say("probe: removing <" .. name .. "> from the group in 1 s (from a timer, not from a click)")
-    AC.Log("ACT", "PROBE kick from a timer requested for <%s>", name)
-    C_Timer.After(1, function()
-      local ok, err = AC.Session.Api.Uninvite(name)
-      AC.Log("ACT", "PROBE kick from a timer <%s> ok=%s err=%s", name, tostring(ok), tostring(err))
-      say(string.format("probe: kick <%s> ok=%s err=%s (a blocked call shows as [ERR] ADDON_ACTION_BLOCKED)", name,
-        tostring(ok), tostring(err)))
-    end)
-    return
-  end
-  AC.Session.ProbeZones(say)
-end
-
 -- the second copy of the addon (see Core.lua) leaves /ac and the compartment to the first one
 if AC.duplicate then return end
 

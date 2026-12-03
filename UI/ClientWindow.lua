@@ -234,6 +234,8 @@ end
 
 local function phaseState(r)
   local cast, tip = r.castAt ~= nil, (r.earned or 0) > 0
+  -- arrived: the client stands in the destination city (Group.lua), my part is done
+  if r.arrivedAt then return "|cff66ff66arrived|r, " .. (tip and ("|cff66ff66tip " .. U.formatMoney(r.earned) .. "|r") or "no tip") end
   if cast and tip then return "|cff66ff66cast, tip " .. U.formatMoney(r.earned) .. "|r" end
   local left = cast and S.PortalLeft(r.destKey)
   if left then return string.format("|cff66ff66portal open %ds|r, no tip", left) end
@@ -374,6 +376,13 @@ function Client.Build()
     UI.Tooltip(row.pick, "Pick the destination", { "Cycles through the portals you offer." })
     row.state = cell(row, PCOL.trans, 146)
     row.kick = rowButton(row, "Kick", 36, PCOL.after, "progressChangedAt", function(r) S.Kick(r) end, "quiet")
+    -- the same action, highlighted once the client arrived: a suggestion to free the slot (removing needs my click)
+    row.kickNow = rowButton(row, "Kick", 36, PCOL.after, "progressChangedAt", function(r) S.Kick(r) end, "primary")
+    UI.Tooltip(row.kickNow, "Arrived", function()
+      local r = row.reqId and R.Get(row.reqId)
+      return { "The client is in " .. tostring(r and r.zone or "the destination") .. ".",
+        "Remove them from the group to make room for the next client." }
+    end)
     row.done = rowButton(row, "Done", 48, PCOL.after + 40, "progressChangedAt", function(r)
       if R.IsActive(r) then S.Finish(r, "completed", "marked done by user") end
       S.Dismiss(r, "Done clicked")
@@ -666,7 +675,7 @@ end
 local function setRowShown(row, shown)
   row.frame:SetShown(shown)
   for _, k in ipairs({ "name", "hover", "zone", "from", "fromBtn", "dest", "time", "whisper", "ask", "pick", "inv", "skip",
-    "cancel", "state", "kick", "done" }) do
+    "cancel", "state", "kick", "kickNow", "done" }) do
     local w = row[k]
     if w then w:SetShown(shown) end
   end
@@ -679,7 +688,7 @@ end
 
 local function setRowReq(row, id)
   row.reqId = id
-  for _, k in ipairs({ "hover", "fromBtn", "dest", "whisper", "ask", "pick", "inv", "skip", "cancel", "kick", "done" }) do
+  for _, k in ipairs({ "hover", "fromBtn", "dest", "whisper", "ask", "pick", "inv", "skip", "cancel", "kick", "kickNow", "done" }) do
     if row[k] then row[k].reqId = id end
   end
 end
@@ -723,6 +732,9 @@ function Client.Refresh()
       local a = C.accent
       for p, t in ipairs(row.bg) do t:SetColorTexture(a[1], a[2], a[3], p + 1 == phase and 0.16 or 0) end
       setRowShown(row, true)
+      local arrived = r.arrivedAt ~= nil
+      row.kick:SetShown(not arrived)
+      row.kickNow:SetShown(arrived)
       local known = r.destKey ~= nil
       row.dest:SetShown(known)
       row.ask:SetShown(not known)
