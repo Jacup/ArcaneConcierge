@@ -7,7 +7,7 @@ local H = Config.H
 local db, PAGE_W = H.db, H.PAGE_W
 
 local FAILED = { declined = true, timeout = true, cancelled = true, skipped = true }
-local filter = { status = "all", period = "all", text = "" }
+local filter = { status = "all", period = "session", text = "" }
 
 local function resultText(r)
   if r.status == "completed" then
@@ -24,12 +24,12 @@ local function resultColor(r)
 end
 
 local function passes(r)
-  if filter.status == "active" and not R.IsActive(r) then return false end
   if filter.status == "completed" and r.status ~= "completed" then return false end
   if filter.status == "failed" and not FAILED[r.status] then return false end
   local age = time() - r.created
+  -- the current work session, or the last one while listening is off (WorkSession.lua)
+  if filter.period == "session" and not AC.WorkSession.Contains(r.created) then return false end
   if filter.period == "1h" and age > 3600 then return false end
-  if filter.period == "today" and date("%Y%m%d", r.created) ~= date("%Y%m%d") then return false end
   if filter.period == "24h" and age > 86400 then return false end
   if filter.period == "7d" and age > 7 * 86400 then return false end
   if filter.text ~= "" then
@@ -63,18 +63,20 @@ local function buildRequests(page)
   }
 
   -- filters
-  local statuses = { { "all", "All" }, { "active", "Active" }, { "completed", "Done" }, { "failed", "Failed" } }
-  page.fStatus = UI.Segmented(page, statuses, 232, function() return filter.status end, function(v)
+  local statuses = { { "all", "All" }, { "completed", "Done" }, { "failed", "Failed" } }
+  page.fStatus = UI.Segmented(page, statuses, 174, function() return filter.status end, function(v)
       filter.status = v
       Config.RefreshRequests()
     end)
   page.fStatus:SetPoint("TOPLEFT", 0, -80)
-  local periods = { { "1h", "1 h" }, { "today", "Today" }, { "24h", "24 h" }, { "7d", "7 days" }, { "all", "All time" } }
-  page.fPeriod = UI.Segmented(page, periods, 290, function() return filter.period end, function(v)
+  local periods = { { "session", "Session" }, { "1h", "1 h" }, { "24h", "24 h" }, { "7d", "7 days" }, { "all", "All time" } }
+  page.fPeriod = UI.Segmented(page, periods, 320, function() return filter.period end, function(v)
       filter.period = v
       Config.RefreshRequests()
     end)
-  page.fPeriod:SetPoint("TOPLEFT", 244, -80)
+  page.fPeriod:SetPoint("TOPLEFT", 186, -80)
+  UI.Tooltip(page.fPeriod.buttons[1], "Session", { "Requests since you turned listening on.",
+    "While listening is off: your last session." })
 
   page.clearBtn = UI.ConfirmButton(page, "Clear list", 90, 20, function()
     local removed, kept = R.ClearHistory()

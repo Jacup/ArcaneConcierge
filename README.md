@@ -6,6 +6,9 @@ invite, cast the portal and get the tip.
 
 Nothing is sent on your behalf unless you switch it on. Auto-invite and the automatic whispers are both off by default.
 
+Turning listening on starts a work session. When you turn it off, a summary goes to chat: how long you listened, how
+many clients you served and your profit (only when the session earned something).
+
 ## Install
 
 Copy the `ArcaneConcierge` folder to `World of Warcraft\_forever_\Interface\AddOns\` and reload the game (`/reload`).
@@ -39,7 +42,7 @@ Copy the `ArcaneConcierge` folder to `World of Warcraft\_forever_\Interface\AddO
 | Portals | your portals from the spellbook, which ones you offer, the chat words for each city |
 | Chat | sources (say, yell, whispers, channels), keywords, filters, a message tester |
 | Pricing | rune cost, "no rune needed" for the Legacy Tree talent, the minimum price in your offer |
-| Requests | earnings, profit and a searchable history of clients |
+| Requests | earnings, profit and a searchable history of clients: this session, 1 h, 24 h, 7 days or all time |
 | Log | everything the addon did; copy it when you need help |
 
 ## Commands

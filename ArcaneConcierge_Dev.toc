@@ -24,6 +24,7 @@ Session\Group.lua
 Session\Casting.lua
 Session\Who.lua
 Session\Trade.lua
+Session\WorkSession.lua
 UI\Widgets.lua
 UI\ClientWindow.lua
 UI\ClientDemo.lua
