@@ -54,10 +54,13 @@ function U.S(v)
   return tostring(v)
 end
 
--- v when it is a readable non-empty string (not secret), otherwise nil
+-- v when it is a readable non-empty string (not secret), otherwise nil.
+-- The secret check must come before any comparison: even `v ~= ""` on a secret value is an error in the game
+-- (verified 2026-12-02: system messages in a dungeon when the party died).
 function U.str(v)
-  if type(v) == "string" and v ~= "" and not U.isSecret(v) then return v end
-  return nil
+  if type(v) ~= "string" or U.isSecret(v) then return nil end
+  if v == "" then return nil end
+  return v
 end
 
 -- the GetTime() stamps of `times` that are younger than `window` seconds (for "at most N per minute" limits)

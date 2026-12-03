@@ -452,6 +452,46 @@ fire("CHAT_MSG_CHANNEL", "SECRETTEXT", "Sneaky Pete", "", "Trade - French 16", "
 issecretvalue = realSecret
 check("secret message skipped", #AC.db.requests == before and AC.ChatMonitor.stats.secret == 1)
 
+-- a secret string as the game gives it (a dungeon wipe sent secret system messages, 2026-12-02): type() says
+-- "string", issecretvalue() says true, and any string operation on it fails. Lua 5.1 cannot make `secret ~= ""`
+-- fail (no __eq across types), so the order of the checks in U.str is checked on its source below.
+do
+  local SECRET = newproxy(true)
+  local mt = getmetatable(SECRET)
+  local function boom() error("attempt to use a secret string value", 2) end
+  mt.__index, mt.__len, mt.__concat, mt.__lt, mt.__le, mt.__call, mt.__tostring = boom, boom, boom, boom, boom, boom, boom
+  local realType, savedSecret, savedParty, savedUnit = type, issecretvalue, S.partyName, S.partyUnit
+  type = function(v) if rawequal(v, SECRET) then return "string" end return realType(v) end
+  issecretvalue = function(v) return rawequal(v, SECRET) end
+  local logBefore, reqBefore = #AC.db.log, #AC.db.requests
+  check("U.str rejects a secret string", AC.U.str(SECRET) == nil)
+  check("U.S hides a secret string", AC.U.S(SECRET) == "<secret>")
+  fire("CHAT_MSG_SYSTEM", SECRET)
+  fire("UI_ERROR_MESSAGE", 0, SECRET)
+  fire("CHAT_MSG_CHANNEL", SECRET, SECRET, "", SECRET, "", "", 0, 0, SECRET, 0, 0, SECRET)
+  fire("CHAT_MSG_CHANNEL", "wtb port to org", SECRET, "", "Trade - French 16", "", "", 0, 0, "Trade")
+  fire("CHAT_MSG_SAY", SECRET, "Lumi Ödmark")
+  fire("CHAT_MSG_WHISPER", "inv", SECRET)
+  S.partyName, S.partyUnit = { SECRET, SECRET }, true
+  fire("GROUP_ROSTER_UPDATE")
+  fire("TRADE_SHOW")
+  fire("UI_INFO_MESSAGE", 0, SECRET)
+  fire("TRADE_CLOSED")
+  fire("TRADE_CLOSED")
+  flushTimers()
+  type, issecretvalue, S.partyName, S.partyUnit = realType, savedSecret, savedParty, savedUnit
+  local errs = {}
+  for i = logBefore + 1, #AC.db.log do
+    if AC.db.log[i]:find("%[ERR%]") then errs[#errs + 1] = AC.db.log[i] end
+  end
+  check("secret strings in events log no ERR", #errs == 0, table.concat(errs, " || "))
+  check("secret strings create no request", #AC.db.requests == reqBefore, #AC.db.requests - reqBefore)
+  local src = io.open(ROOT .. "/Core/Core.lua"):read("*a")
+  local body = src:match("function U%.str%(v%)(.-)\nend")
+  check("U.str checks for a secret before comparing", body and body:find("isSecret", 1, true)
+    and body:find("isSecret", 1, true) < (body:find('""', 1, true) or 0), body)
+end
+
 ------------------------------------------------------------------------
 -- UI: build every window and tab, run row initializer, run slash commands
 ------------------------------------------------------------------------
