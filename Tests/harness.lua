@@ -364,6 +364,32 @@ S.partyUnit = true
 fire("GROUP_ROSTER_UPDATE")
 check("joined detected", req.status == "joined", req.status)
 check("zone recorded", req.zone == "Undercity", tostring(req.zone))
+-- the Zone column follows the client every second; the roster zone helps where the map position is unknown
+do
+  local realMap, logBefore = C_Map.GetBestMapForUnit, #AC.db.log
+  GetNumGroupMembers = function() return 2 end
+  GetRaidRosterInfo = function(i)
+    if i == 1 then return "Testmage", 2, 1, 42, "Mage", "MAGE", "Undercity", true end
+    return "Lumi Ödmark", 0, 1, 30, "Rogue", "ROGUE", "Orgrimmar", true
+  end
+  C_Map.GetBestMapForUnit = function() return nil end
+  AC.Session.RefreshZones()
+  check("zone tick: roster zone when the map has none", req.zone == "Orgrimmar", tostring(req.zone))
+  local probeLines = 0
+  for i = logBefore + 1, #AC.db.log do
+    if AC.db.log[i]:find("PROBE zone #" .. req.id, 1, true) then probeLines = probeLines + 1 end
+  end
+  AC.Session.RefreshZones()
+  local again = 0
+  for i = logBefore + 1, #AC.db.log do
+    if AC.db.log[i]:find("PROBE zone #" .. req.id, 1, true) then again = again + 1 end
+  end
+  check("zone probe: logged once per change", probeLines == 1 and again == 1, probeLines .. "/" .. again)
+  C_Map.GetBestMapForUnit = realMap
+  AC.Session.RefreshZones()
+  check("zone tick: the map zone wins when known", req.zone == "Undercity", tostring(req.zone))
+  GetNumGroupMembers, GetRaidRosterInfo = nil, nil
+end
 check("class of a party member recorded", req.classFile == "ROGUE" and req.class == "Rogue", tostring(req.classFile))
 
 check("joined client is in progress, not in the queue", AC.Session.InProgress()[1] == req and req.inGroup == true
@@ -1607,6 +1633,16 @@ do
   rp.fPeriod.buttons[5]._scripts.OnClick(rp.fPeriod.buttons[5])
   time = realTime
   AC.db.enabled = true
+end
+
+-- PROBE commands (temporary)
+do
+  local n = #calls.uninvite
+  SlashCmdList.ARCANECONCIERGE("probe")
+  SlashCmdList.ARCANECONCIERGE("probe kick Lumi Ödmark")
+  check("probe kick waits for the timer", #calls.uninvite == n)
+  flushTimers()
+  check("probe kick removes from a timer", #calls.uninvite == n + 1 and calls.uninvite[#calls.uninvite] == "Lumi Ödmark")
 end
 
 -- persistence of the log

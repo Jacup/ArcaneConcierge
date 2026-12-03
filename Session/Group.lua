@@ -21,15 +21,69 @@ local function unitNames(unit)
   return names
 end
 
-local function unitZone(unit)
+-- zone of a party unit from its map position (verified in the same city; may be nil on another continent)
+local function mapZone(unit)
   if C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo then
     local ok, id = pcall(C_Map.GetBestMapForUnit, unit)
-    if ok and id then
-      local info = C_Map.GetMapInfo(id)
-      if info and U.str(info.name) then return info.name, id end
+    if ok and type(id) == "number" and not U.isSecret(id) then
+      local ok2, info = pcall(C_Map.GetMapInfo, id)
+      if ok2 and type(info) == "table" and U.str(info.name) then return info.name, id end
+      return nil, id
     end
   end
   return nil
+end
+
+-- zone of a group member from the roster: the server sends it (the raid frames and the unit tooltip use it), so it may
+-- work on another continent where the map position is unknown. GetRaidRosterInfo covers a party in the modern client.
+-- Not verified in Forever yet (2026-12-03).
+local function rosterZone(sender)
+  if type(GetRaidRosterInfo) ~= "function" or type(GetNumGroupMembers) ~= "function" then return nil end
+  local okN, n = pcall(GetNumGroupMembers)
+  if not okN or type(n) ~= "number" or U.isSecret(n) then return nil end
+  for i = 1, math.min(n, 40) do
+    local ok, name, _, _, _, _, _, zone = pcall(GetRaidRosterInfo, i)
+    if ok and U.str(name) and AC.SameName(sender, name) then return U.str(zone) end
+  end
+  return nil
+end
+
+local function unitVisible(unit)
+  if type(UnitIsVisible) ~= "function" then return nil end
+  local ok, v = pcall(UnitIsVisible, unit)
+  if ok and not U.isSecret(v) then return v and true or false end
+  return nil
+end
+
+-- every source at once: the zone shown (map first, it is verified; the roster when the map has none) and the raw values
+local function unitZone(unit, sender)
+  local mapName, mapID = mapZone(unit)
+  local roster = rosterZone(sender)
+  return mapName or roster, { map = mapName, mapID = mapID, roster = roster, visible = unitVisible(unit) }
+end
+
+-- PROBE (temporary, 2026-12-03): which zone source works after a client walks through my portal to another continent.
+-- Logs every change of any source for a client in my group. Remove once the auto-remove feature knows its source.
+local probeLast = {}
+local function probeText(p)
+  return string.format("map=%s (mapID %s) roster=%s visible=%s", tostring(p.map), tostring(p.mapID), tostring(p.roster),
+    tostring(p.visible))
+end
+local function probe(req, unit, p)
+  local text = probeText(p)
+  if probeLast[req.id] == text then return end
+  probeLast[req.id] = text
+  AC.Log("EVT", "PROBE zone #%d <%s> %s: %s", req.id, req.sender, unit, text)
+end
+
+-- update the Zone column of a client in my group from the current sources
+local function refreshZone(req, unit, why)
+  local zone, p = unitZone(unit, req.sender)
+  probe(req, unit, p)
+  if zone and req.zone ~= zone then
+    R.Update(req, { zone = zone, zoneAt = time() }, "client zone from " .. unit .. " (" .. why .. ")")
+  end
+  return zone, p
 end
 
 local function partyUnits()
@@ -62,13 +116,12 @@ local function onInParty(req, found, match, lateJoin, reason)
       R.Update(req, { classFile = file, class = U.str(localized) }, "client class from " .. found.unit)
     end
   end
-  local zone, mapID = unitZone(found.unit)
-  if zone and req.zone ~= zone then R.Update(req, { zone = zone }, "client zone from " .. found.unit) end
+  local zone, p = refreshZone(req, found.unit, "group change")
   if not req.inGroup then
     R.Update(req, { inGroup = true }, "in my group as " .. found.unit .. " (" .. tostring(match) .. ")")
     S.AutoMessage(req, "join")
     AC.Log("EVT", "group: %s = request #%d <%s> zone=%s mapID=%s names=%s (%s)", found.unit, req.id, req.sender,
-      tostring(zone), tostring(mapID), table.concat(found.names, "|"), tostring(reason))
+      tostring(zone), tostring(p.mapID), table.concat(found.names, "|"), tostring(reason))
   end
   if req.status == "detected" or req.status == "whispered" or req.status == "invited" or lateJoin then
     req.finished = nil
@@ -114,7 +167,33 @@ end)
 
 AC.OnLogin(function()
   C_Timer.After(3, function() S.RefreshGroup("login") end)
+  if C_Timer.NewTicker then C_Timer.NewTicker(1, function() S.RefreshZones() end) end
 end)
+
+-- every second: the Zone column of my clients follows them (no roster event fires when a party member changes zone)
+function S.RefreshZones()
+  if not AC.db or (IsInGroup and not IsInGroup()) then return end
+  local clients = S.InProgress()
+  if #clients == 0 then return end
+  local units = partyUnits()
+  for _, req in ipairs(clients) do
+    local found = findUnit(units, req.sender)
+    if found then refreshZone(req, found.unit, "tick") end
+  end
+end
+
+-- PROBE (temporary): /ac probe prints every zone source of each party member
+function S.ProbeZones(say)
+  local okN, n = pcall(GetNumGroupMembers or function() return 0 end)
+  say(string.format("probe: in group %s, members %s", tostring(IsInGroup and IsInGroup()), U.S(okN and n)))
+  for _, u in ipairs(partyUnits()) do
+    local name = u.names[1] or "?"
+    local _, p = unitZone(u.unit, name)
+    local line = string.format("%s <%s>: %s", u.unit, name, probeText(p))
+    say(line)
+    AC.Log("EVT", "PROBE /ac probe %s", line)
+  end
+end
 
 ------------------------------------------------------------------------
 -- invite results
