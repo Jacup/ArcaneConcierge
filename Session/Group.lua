@@ -59,7 +59,8 @@ local function unitZone(unit, sender)
   return mapName or rosterZone(sender), mapID
 end
 
--- a client who walked through my portal: the zone became the destination after the cast
+-- a client who walked through my portal: the zone became the destination after the cast (also a client who joined
+-- while the portal was open: S.AttachOpenPortal gives them the cast)
 local function checkArrival(req, zone)
   if req.arrivedAt or not req.castAt or not req.destKey then return end
   local d = AC.DestByZone(zone)
@@ -76,6 +77,7 @@ local function refreshZone(req, unit, why)
       tostring(mapID)))
     checkArrival(req, zone)
   end
+  S.AttachOpenPortal(req)
   return zone, mapID
 end
 
@@ -121,6 +123,7 @@ local function onInParty(req, found, match, lateJoin, reason)
     R.Update(req, { joinedAt = time() })
     R.SetStatus(req, "joined", "in my group as " .. found.unit .. (lateJoin and " (joined after the invite timeout)" or ""))
   end
+  S.AttachOpenPortal(req) -- joined while my portal is open (the tick in refreshZone covers a destination set later)
 end
 
 -- a client left my party: completed after the portal or the tip, otherwise cancelled

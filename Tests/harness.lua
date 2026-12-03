@@ -823,6 +823,7 @@ fire("CHAT_MSG_CHANNEL", "wtb port to org", "Third Client", "", "2. Trade - Fren
 local c3 = AC.Requests.FindActiveByName("Third Client")
 
 -- Second and Third join my group: both move to In progress, one cast button for Orgrimmar (2)
+AC.Session.portals.orgrimmar = nil -- the portal of the first flow is closed by now
 S.party = { { "Second", "Client" }, { "Third", "Client" } }
 fire("GROUP_ROSTER_UPDATE")
 check("joined clients in progress", #AC.Session.InProgress() == 2 and c2.status == "joined" and c3.status == "joined")
@@ -841,6 +842,22 @@ check("one portal serves both", c2.castAt ~= nil and c3.castAt ~= nil and c2.sta
 check("rune cost split between them", c2.runeCost == 1000 and c3.runeCost == 1000, tostring(c2.runeCost))
 check("portal countdown starts", AC.db.portalSeconds == 60 and AC.Session.PortalLeft("orgrimmar") ~= nil
   and #AC.Session.OpenPortals() == 1)
+-- a client who joins while the portal is open uses it: served by that cast, no rune cost, arrival detected
+fire("CHAT_MSG_CHANNEL", "wtb port to org", "Late Client", "", "2. Trade - French 16", "", "", 0, 0, "Trade")
+local c4 = AC.Requests.FindActiveByName("Late Client")
+S.party = { { "Second", "Client" }, { "Third", "Client" }, { "Late", "Client" } }
+fire("GROUP_ROSTER_UPDATE")
+check("late joiner: served by the open portal", c4.castAt == AC.Session.portals.orgrimmar.at and c4.status == "cast"
+  and c4.runeCost == 0 and c4.lateForPortal == true, tostring(c4.status))
+check("late joiner: the others keep their rune share", c2.runeCost == 1000 and c3.runeCost == 1000)
+S.partyZone = "Orgrimmar"
+AC.Session.RefreshZones()
+check("late joiner: arrival detected", c4.arrivedAt ~= nil and c4.zone == "Orgrimmar")
+S.partyZone = "Undercity"
+c2.arrivedAt, c3.arrivedAt = nil, nil
+S.party = { { "Second", "Client" }, { "Third", "Client" } }
+fire("GROUP_ROSTER_UPDATE")
+check("late joiner who leaves after the portal -> completed", c4.status == "completed", c4.status)
 AC.UIClient.Refresh()
 check("progress row shows the portal countdown", AC.UIClient.progress[1].state._text:find("portal open", 1, true) ~= nil,
   AC.UIClient.progress[1].state._text)
