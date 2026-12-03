@@ -1,5 +1,5 @@
 -- Arcane Concierge: persistent log.
--- Lines are kept in ArcaneConciergeDB.log (written to disk on /reload or logout).
+-- Lines are kept in the saved variables (ArcaneConciergeDB.log) (written to disk on /reload or logout).
 local ADDON, AC = ...
 local Log = { listeners = {} }
 AC.LogMod = Log

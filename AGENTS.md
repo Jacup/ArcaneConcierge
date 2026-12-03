@@ -118,6 +118,33 @@ All widgets are in `UI/Widgets.lua`, so the look stays consistent. Use them inst
   matcher rules for the chat words, and reuse the request lifecycle in `Domain/Requests.lua` / `Session/Session.lua`.
 - **A new destination:** add it to `AC.destinations` in `Destinations.lua` with its faction, level, icon and aliases.
 
+## Development setup
+
+Keep the repo outside the game folder: the CurseForge app replaces `AddOns\ArcaneConcierge` completely on every
+install or update, so a repo there gets wiped.
+
+```
+C:\src\ArcaneConcierge\                          the git repo
+...\Interface\AddOns\ArcaneConcierge\            the release, managed by the CurseForge app
+...\Interface\AddOns\ArcaneConcierge_Dev\        a junction to the repo: the development copy
+```
+
+- **Create the junction once**, in PowerShell:
+  ```
+  New-Item -ItemType Junction -Path "<WoW>\_forever_\Interface\AddOns\ArcaneConcierge_Dev" -Target "C:\src\ArcaneConcierge"
+  ```
+  A change in the repo is in the game after `/reload`. A new file needs a client restart.
+- **TOC:** the game loads the TOC named like the folder, so the development copy uses `ArcaneConcierge_Dev.toc`. It is
+  generated from the main TOC by `python Tools/make_dev_toc.py`, which you run after any change to the main TOC. The
+  harness fails when the two list different files. The package leaves it out.
+- **What differs in the development copy:**
+  - it shows as "Arcane Concierge [DEV]";
+  - its version is "dev";
+  - it keeps its own saved variables (`ArcaneConcierge_DevDB`): tests do not touch the real history and log.
+  `AC.isDev` and `AC.SAVED_VARIABLES` tell them apart.
+- **Enable one copy at a time** in the AddOns list. If both run, the one that loads second (the dev copy) stays off and
+  says so in chat (`AC.duplicate`): two copies would fight over the same windows, `/ac` and the minimap button.
+
 ## Testing
 
 ```
@@ -141,4 +168,4 @@ python Tests/run_harness.py      # --log out.txt saves the addon log of the run
 2. Run `python Tests/run_harness.py`: it must pass with no failures.
 3. Check that no real player names slipped in (demo data, tests, docs) and that debug options are off by default.
 4. The package is the addon folder without the developer files. `.pkgmeta` leaves out `Tests/`, `Tools/`, `Media/Logo.png`,
-   `.github`, `README.md` and `AGENTS.md` for the CurseForge / Wago packager. When you zip it by hand, leave out the same files and `.git`.
+   `.github`, `README.md`, `AGENTS.md` and `ArcaneConcierge_Dev.toc` for the CurseForge / Wago packager. When you zip it by hand, leave out the same files and `.git`.

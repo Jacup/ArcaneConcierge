@@ -1,13 +1,31 @@
 -- Arcane Concierge: Core (namespace, utilities, saved variables, event dispatcher)
 local ADDON, AC = ...
-_G.ArcaneConcierge = AC
+
+-- Two copies can be installed: the release (folder ArcaneConcierge, from CurseForge) and the development one
+-- (folder ArcaneConcierge_Dev, a link to the git repo). Each keeps its own saved variables (<folder>DB). Both running
+-- at once would fight over the same windows, /ac and the minimap button, so the copy that loads second stays off.
+AC.isDev = ADDON ~= "ArcaneConcierge"
+AC.SAVED_VARIABLES = ADDON .. "DB"
+if _G.ArcaneConcierge then
+  AC.duplicate = true
+  local warn = CreateFrame("Frame")
+  warn:RegisterEvent("PLAYER_LOGIN")
+  warn:SetScript("OnEvent", function()
+    if DEFAULT_CHAT_FRAME then
+      DEFAULT_CHAT_FRAME:AddMessage("|cffff5555[Arcane Concierge]|r two copies are enabled (" .. ADDON .. " and the release). "
+        .. "This one stays off: disable one of them in the AddOns list.")
+    end
+  end)
+else
+  _G.ArcaneConcierge = AC
+end
 
 AC.name = "Arcane Concierge"
 -- the version comes from the TOC, where the release packager writes the tag (v1.2.3 -> 1.2.3); "dev" when unpackaged
 local function tocVersion()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local ok, v = pcall(get or error, ADDON, "Version")
-  if ok and type(v) == "string" and v ~= "" and not v:find("@", 1, true) then return v end
+  if ok and type(v) == "string" and v ~= "" and not v:find("@", 1, true) then return (v:gsub("^v", "")) end
   return "dev"
 end
 AC.version = tocVersion()
@@ -247,6 +265,7 @@ function AC.RefreshUI()
 end
 
 function AC.On(event, fn, unit)
+  if AC.duplicate then return end -- the second copy registers nothing, so nothing of it ever runs
   local list = handlers[event]
   if not list then
     list = {}
@@ -330,9 +349,10 @@ AC.Migrate = migrate
 
 AC.On("ADDON_LOADED", function(_, name)
   if name ~= ADDON then return end
-  ArcaneConciergeDB = ArcaneConciergeDB or {}
-  U.mergeDefaults(ArcaneConciergeDB, AC.defaults)
-  AC.db = ArcaneConciergeDB
+  local db = _G[AC.SAVED_VARIABLES] or {}
+  _G[AC.SAVED_VARIABLES] = db
+  U.mergeDefaults(db, AC.defaults)
+  AC.db = db
   AC.LogMod.init(AC.db)
   local ok, err = pcall(migrate, AC.db)
   if not ok then AC.Log("ERR", "settings migration failed: %s", tostring(err)) end
