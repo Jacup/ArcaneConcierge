@@ -1457,5 +1457,39 @@ end
 check("no ERR lines in log", #errLines == 0, table.concat(errLines, " || "))
 
 check("no global variables leaked by the addon", #leakedGlobals == 0, table.concat(leakedGlobals, ", "))
+-- the development TOC (Tools/make_dev_toc.py) lists the same files and has its own saved variables
+do
+  local function tocFiles(name)
+    local fh = io.open(ROOT .. "/" .. name)
+    if not fh then return nil end
+    local text, files = fh:read("*a"), {}
+    fh:close()
+    for line in text:gmatch("[^\r\n]+") do
+      if line:match("%.lua%s*$") then files[#files + 1] = line end
+    end
+    return table.concat(files, ","), text
+  end
+  local main = tocFiles("ArcaneConcierge.toc")
+  local dev, devText = tocFiles("ArcaneConcierge_Dev.toc")
+  check("dev TOC lists the same files (run python Tools/make_dev_toc.py)", dev ~= nil and dev == main)
+  check("dev TOC has its own saved variables and compartment function", devText
+    and devText:find("## SavedVariables: ArcaneConcierge_DevDB", 1, true)
+    and devText:find("## AddonCompartmentFunc: ArcaneConcierge_Dev_OnCompartmentClick", 1, true) ~= nil)
+end
+
+-- a second copy of the addon (the dev one next to the release) stays off and touches nothing of the first
+do
+  local AC2, registered = {}, 0
+  local src = io.open(ROOT .. "/Core/Core.lua"):read("*a")
+  local fn = assert(loadstring(src, "@Core/Core.lua"))
+  fn("ArcaneConcierge_Dev", AC2)
+  check("second copy: marked duplicate, the namespace stays the first one's",
+    AC2.duplicate == true and _G.ArcaneConcierge == AC and AC2.SAVED_VARIABLES == "ArcaneConcierge_DevDB")
+  local before = #AC2.inits
+  AC2.On("CHAT_MSG_SAY", function() registered = registered + 1 end)
+  fire("CHAT_MSG_SAY", "wtb port to org", "Someone Else")
+  check("second copy: registers no events", registered == 0 and #AC2.inits == before)
+end
+
 LOG_DUMP = AC.LogMod.text(100000)
 return { passes = passes, fails = fails }

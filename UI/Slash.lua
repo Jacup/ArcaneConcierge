@@ -84,6 +84,9 @@ commands.status = function()
     #AC.Requests.ActiveList(), AC.LogMod.count()))
 end
 
+-- the second copy of the addon (see Core.lua) leaves /ac and the compartment to the first one
+if AC.duplicate then return end
+
 SLASH_ARCANECONCIERGE1 = "/ac"
 SLASH_ARCANECONCIERGE2 = "/arcane"
 SlashCmdList["ARCANECONCIERGE"] = function(msg)
@@ -99,7 +102,8 @@ SlashCmdList["ARCANECONCIERGE"] = function(msg)
   if not ok then AC.Log("ERR", "/ac %s failed: %s", cmd, tostring(err)) end
 end
 
--- addon compartment entry (see ## AddonCompartmentFunc in the TOC)
-function ArcaneConcierge_OnCompartmentClick()
+-- addon compartment entry (## AddonCompartmentFunc in the TOC: ArcaneConcierge_OnCompartmentClick, and
+-- ArcaneConcierge_Dev_OnCompartmentClick for the development copy)
+_G[ADDON .. "_OnCompartmentClick"] = function()
   AC.UIConfig.Toggle()
 end
