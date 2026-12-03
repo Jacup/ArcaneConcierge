@@ -11,7 +11,7 @@ local function buildGeneral(page)
   local RX = CW + GAP
 
   -- Listening
-  local listen = UI.SettingsCard(page, "Listening", 0, 0, CW, 128)
+  local listen = UI.SettingsCard(page, "Listening", 0, 0, CW, 174)
   toggleRow(listen, -38, "Listen to chat", "Record portal requests (channels and keywords: Chat tab)",
     function() return db().enabled end, function(v) AC.SetEnabled(v, "General tab") end)
   UI.Label(listen, "My city requests", 12, -84, "GameFontHighlight")
@@ -24,9 +24,22 @@ local function buildGeneral(page)
     end)
   seg:SetPoint("TOPRIGHT", -12, -82)
   page.sameCity = seg
+  UI.Label(listen, "Mage requests", 12, -130, "GameFontHighlight")
+  rowDesc(listen, 12, -130, "Class read from chat")
+  local mages = UI.Segmented(listen, { { "normal", "Normal" }, { "noauto", "No auto" }, { "ignore", "Hide" } }, 170,
+    function() return db().chat.mages or "noauto" end,
+    function(v)
+      db().chat.mages = v
+      AC.Log("UI", "mage requests = %s", v)
+    end)
+  mages:SetPoint("TOPRIGHT", -12, -128)
+  local tips = { "Treated like any other client.", "Listed with a MAGE chip, never auto-invited (Inv still works).",
+    "No request at all (logged)." }
+  for i, btn in ipairs(mages.buttons) do UI.Tooltip(btn, "Mage requests", { tips[i] }) end
+  page.mages = mages
 
   -- Auto-invite (the main automation, so it lives here)
-  local auto = UI.SettingsCard(page, "Auto-invite", 0, -140, CW, 172)
+  local auto = UI.SettingsCard(page, "Auto-invite", 0, -186, CW, 172)
   local deps = {}
   page.autoToggle = toggleRow(auto, -38, "Auto-invite", "Invite new clients when the group has room",
     function() return db().autoInvite end, function(v) AC.Session.SetAutoInvite(v, "General tab") end)
@@ -50,7 +63,7 @@ local function buildGeneral(page)
   end
 
   -- Timings
-  local tim = UI.SettingsCard(page, "Timings", RX, 0, CW, 312)
+  local tim = UI.SettingsCard(page, "Timings", RX, 0, CW, 358)
   local function seconds(key, min, max)
     return function() return db()[key] end, function(n)
       if n < min or n > max then return false end
@@ -77,7 +90,7 @@ local function buildGeneral(page)
     "GameFontDisableSmall", CW - 24)
 
   -- Interface
-  local ui = UI.SettingsCard(page, "Interface", 0, -324, CW, 128)
+  local ui = UI.SettingsCard(page, "Interface", 0, -370, CW, 128)
   toggleRow(ui, -38, "Open clients on a new request", "Shows the client window when someone asks",
     function() return db().ui.autoOpenClient end, function(v) db().ui.autoOpenClient = v end)
   toggleRow(ui, -84, "Minimap button", "Left: listening" .. DOT .. "Shift: clients" .. DOT .. "Right: settings",
@@ -86,14 +99,14 @@ local function buildGeneral(page)
     end)
 
   -- Diagnostics
-  local diag = UI.SettingsCard(page, "Diagnostics", RX, -324, CW, 128)
+  local diag = UI.SettingsCard(page, "Diagnostics", RX, -370, CW, 128)
   toggleRow(diag, -38, "Debug log", "Also log messages that did not match",
     function() return db().debug end, function(v) db().debug = v end)
   toggleRow(diag, -84, "Log all chat", "Very noisy, for troubleshooting only",
     function() return db().logAllChat end, function(v) db().logAllChat = v end)
 
   UI.Label(page, "/ac client" .. DOT .. "/ac demo" .. DOT .. "/ac test <message>" .. DOT .. "/ac log" .. DOT .. "/ac help",
-    2, -468, "GameFontDisableSmall", PAGE_W)
+    2, -514, "GameFontDisableSmall", PAGE_W)
 end
 
 Config.RegisterTab("General", buildGeneral)

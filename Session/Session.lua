@@ -117,6 +117,7 @@ function S.CanAutoInvite(req)
   local db = AC.db
   if not db.autoInvite then return false, "auto-invite is off" end
   if req.sameCity then return false, "portal to my current city" end
+  if AC.Social.IsMage(req) and db.chat.mages ~= "normal" then return false, "the client is a mage" end
   if not req.destKey and req.source ~= "whisper" then return false, "no destination yet" end
   if req.destKey and not AC.Portals.CanOffer(req.destKey) then return false, "destination not offered" end
   if db.autoInviteKnownOnly then

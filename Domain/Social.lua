@@ -107,6 +107,18 @@ function Soc.Of(req)
   return rel
 end
 
+-- the class of a player from the GUID of their chat message: class file ("MAGE", the same in every locale) and the
+-- localized name; nil when unknown (no GUID, secret, not known to the client yet)
+function Soc.ClassOf(guid)
+  guid = U.str(guid)
+  if not guid or type(GetPlayerInfoByGUID) ~= "function" then return nil end
+  local ok, localized, file = pcall(GetPlayerInfoByGUID, guid)
+  if not ok then return nil end
+  return U.str(file), U.str(localized)
+end
+
+function Soc.IsMage(req) return req ~= nil and req.classFile == "MAGE" end
+
 AC.On("GUILD_ROSTER_UPDATE", function() Soc.ScanGuild("roster update") end)
 AC.On("PLAYER_GUILD_UPDATE", function()
   if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end

@@ -33,7 +33,8 @@ function Client.DemoData()
     fake(-15, "Tomo Riverbend", { fromZone = "Orgrimmar", destName = "Thunder Bluff", status = "whispered", age = 52,
       relation = "friend" }),
     fake(-16, "Kelvar Ironvale", { destName = "Orgrimmar", status = "invited", invitedAt = t - 9, age = 30 }),
-    fake(-17, "Rook Tanner", { fromZone = "Undercity", destName = "Orgrimmar", status = "detected", age = 3 }),
+    fake(-17, "Rook Tanner", { fromZone = "Undercity", destName = "Orgrimmar", status = "detected", age = 3,
+      classFile = "MAGE", class = "Mage" }),
   }
   return progress, queue
 end

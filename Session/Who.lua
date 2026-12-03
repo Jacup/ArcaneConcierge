@@ -110,7 +110,8 @@ AC.On("WHO_LIST_UPDATE", function()
   if not req then return end
   if found and U.str(found.area) then
     R.Update(req, { fromZone = found.area, whoAt = time(), level = U.isSecret(found.level) and nil or found.level,
-      class = U.str(found.classStr), whoGuild = U.str(found.fullGuildName) },
+      class = U.str(found.classStr), classFile = U.str(found.filename) or req.classFile,
+      whoGuild = U.str(found.fullGuildName) },
       string.format("who: level %s %s in %s", U.S(found.level), U.S(found.classStr), found.area))
     AC.Session.RecheckAutoInvite(req, "the who result")
   else

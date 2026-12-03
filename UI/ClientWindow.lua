@@ -764,6 +764,8 @@ function Client.Refresh()
         row.badge:Set("IN GROUP", C.danger)
       elseif gray then
         row.badge:Set("MY CITY", C.muted)
+      elseif AC.Social.IsMage(r) then
+        row.badge:Set("MAGE", C.info)
       else
         row.badge:Hide()
       end
