@@ -126,6 +126,10 @@ function CM.Process(source, text, sender, channelFull, channelBase, sim, guid)
   if sameCity and cfg.sameCity == "hide" then
     return ignore("ignored: %s is my current city <%s> %s", res.dest.name, sender, U.esc(text))
   end
+  local classFile, className = AC.Social.ClassOf(guid)
+  if classFile == "MAGE" and cfg.mages == "ignore" then
+    return ignore("ignored: <%s> is a mage: %s", sender, U.esc(text))
+  end
   if isDuplicate(cfg, sender, text) then
     st.deduped = st.deduped + 1
     AC.Log("MATCH", "duplicate within %ds, skipped <%s> [%s]", tonumber(cfg.dedupeSeconds) or 10, sender,
@@ -154,6 +158,8 @@ function CM.Process(source, text, sender, channelFull, channelBase, sim, guid)
     sameCity = sameCity,
     fromZone = clientLocation(res, source, channelFull),
     guid = U.str(guid),
+    classFile = classFile,
+    class = className,
   })
   st.requests = st.requests + 1
   AC.Session.OnNewRequest(req)

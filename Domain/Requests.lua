@@ -102,6 +102,8 @@ function R.New(f)
     sameCity = f.sameCity or false,
     fromZone = f.fromZone,
     guid = f.guid,
+    classFile = f.classFile,
+    class = f.class,
     status = "detected",
     invited = false,
     whispered = false,
@@ -109,9 +111,10 @@ function R.New(f)
   }
   table.insert(db.requests, req)
   while #db.requests > MAXKEEP do table.remove(db.requests, 1) end
-  AC.Log("REQ", "#%d NEW <%s> src=%s channel=%s dest=%s%s offer=%s text=%s", req.id, req.sender, tostring(req.source),
-    tostring(req.channel), tostring(req.destName or "?"), req.sameCity and " (my current city, grayed)" or "",
-    req.offer and U.formatMoney(req.offer) or "-", U.esc(req.text or ""))
+  AC.Log("REQ", "#%d NEW <%s> src=%s channel=%s dest=%s%s offer=%s class=%s text=%s", req.id, req.sender,
+    tostring(req.source), tostring(req.channel), tostring(req.destName or "?"),
+    req.sameCity and " (my current city, grayed)" or "", req.offer and U.formatMoney(req.offer) or "-",
+    tostring(req.classFile or "?"), U.esc(req.text or ""))
   R.Notify()
   return req
 end

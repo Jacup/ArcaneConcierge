@@ -142,6 +142,28 @@ local function cell(row, x, w, color)
   return fs
 end
 
+-- r, g, b of a class ("MAGE") as Blizzard's chat colors names; nil when the class is unknown
+local function classColor(file)
+  if not file then return nil end
+  local c
+  if C_ClassColor and C_ClassColor.GetClassColor then
+    local ok, v = pcall(C_ClassColor.GetClassColor, file)
+    if ok then c = v end
+  end
+  c = c or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[file])
+  if type(c) == "table" and type(c.r) == "number" then return c.r, c.g, c.b end
+  return nil
+end
+Client.ClassColor = classColor
+
+-- the nick in its class color (plain when the class is unknown)
+local function coloredName(r)
+  local cr, cg, cb = classColor(r.classFile)
+  if not cr then return r.sender end
+  return string.format("|cff%02x%02x%02x%s|r", math.floor(cr * 255 + 0.5), math.floor(cg * 255 + 0.5),
+    math.floor(cb * 255 + 0.5), r.sender)
+end
+
 -- an invisible frame over the nick: full name and the original message in a tooltip
 local function nameHover(row, x, w)
   local h = CreateFrame("Frame", nil, row.frame)
@@ -153,7 +175,8 @@ local function nameHover(row, x, w)
     local r = self.reqId and R.Get(self.reqId)
     if not r or not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(r.sender, 1, 1, 1)
+    local cr, cg, cb = classColor(r.classFile)
+    GameTooltip:AddLine(r.sender, cr or 1, cg or 1, cb or 1)
     if r.level or r.class then
       GameTooltip:AddLine(string.format("level %s %s", tostring(r.level or "?"), tostring(r.class or "")), 0.7, 0.9, 1)
     end
@@ -690,7 +713,7 @@ function Client.Refresh()
     local r = progress[i]
     if r then
       setRowReq(row, r.id)
-      row.name:SetText(r.sender)
+      row.name:SetText(coloredName(r))
       row.zone:SetText(zoneText(r.zone) or "?")
       row.dest:SetText(r.destName or "")
       row.state:SetText(phaseState(r))
@@ -740,7 +763,7 @@ function Client.Refresh()
       setRowReq(row, r.id)
       local gray = r.sameCity
       local c = gray and "|cff808080" or ""
-      row.name:SetText(c .. r.sender .. (gray and "|r" or ""))
+      row.name:SetText(gray and (c .. r.sender .. "|r") or coloredName(r)) -- my-city requests stay gray
       local where = r.zone or r.fromZone
       if where and not gray then
         where = zoneText(where)
@@ -764,6 +787,8 @@ function Client.Refresh()
         row.badge:Set("IN GROUP", C.danger)
       elseif gray then
         row.badge:Set("MY CITY", C.muted)
+      elseif AC.Social.IsMage(r) then
+        row.badge:Set("MAGE", C.info)
       else
         row.badge:Hide()
       end

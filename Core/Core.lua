@@ -220,6 +220,9 @@ AC.defaults = {
     skipUnknownDest = true, -- ignore "tp to <place we do not know>"
     skipNotOffered = true,  -- ignore requests for destinations I do not offer
     sameCity = "gray",      -- portal to the city I am in: "gray" (in the queue, grayed out, never auto-selected) or "hide"
+    -- a request from a mage (class from the sender's GUID; mages rarely buy portals, their odd messages hit the filter):
+    -- "normal", "noauto" (listed, never auto-invited) or "ignore" (no request)
+    mages = "noauto",
     dedupeSeconds = 10,
     repeatMinutes = 10,     -- Skip ignores that player in the addon this long (Cancel does not; 0 = off)
   },
